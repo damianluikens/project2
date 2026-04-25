@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FootballCoach — AI Trainingsassistent</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green-dark: #0b1a0c;
+    --green-deep: #112214;
+    --green-mid: #1a4d1e;
+    --green-bright: #2d7a32;
+    --green-accent: #4ecb55;
+    --green-glow: #7edd82;
+    --white: #f5f5f0;
+    --muted: #8a9e8b;
+    --card-bg: rgba(255,255,255,0.04);
+    --card-border: rgba(78,203,85,0.12);
+    --input-bg: rgba(255,255,255,0.06);
+    --font-display: 'Bebas Neue', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--green-dark);
+    color: var(--white);
+    font-family: var(--font-body);
+    font-weight: 400;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE TEXTURE */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+  }
+
+  /* NAV */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(11,26,12,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--card-border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+  }
+  .nav-logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--font-display);
+    font-size: 28px;
+    letter-spacing: 2px;
+    color: var(--green-accent);
+  }
+  .nav-logo svg { width: 32px; height: 32px; }
+  .nav-tabs {
+    display: flex; gap: 4px;
+  }
+  .nav-tab {
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all 0.2s;
+    border: none; background: none;
+    font-family: var(--font-body);
+  }
+  .nav-tab:hover { color: var(--white); background: rgba(255,255,255,0.05); }
+  .nav-tab.active { color: var(--green-accent); background: rgba(78,203,85,0.1); }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    padding: 5rem 2rem 4rem;
+    text-align: center;
+    overflow: hidden;
+  }
+  .hero-bg {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(45,122,50,0.25) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .field-pattern {
+    position: absolute; inset: 0; opacity: 0.04;
+    background-image:
+      linear-gradient(rgba(78,203,85,1) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(78,203,85,1) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(78,203,85,0.1);
+    border: 1px solid rgba(78,203,85,0.25);
+    color: var(--green-accent);
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 6px 14px; border-radius: 100px;
+    margin-bottom: 1.5rem;
+    position: relative; z-index: 1;
+  }
+  .hero h1 {
+    font-family: var(--font-display);
+    font-size: clamp(56px, 10vw, 96px);
+    line-height: 0.95;
+    letter-spacing: 4px;
+    color: var(--white);
+    position: relative; z-index: 1;
+    margin-bottom: 1rem;
+  }
+  .hero h1 span { color: var(--green-accent); }
+  .hero p {
+    font-size: 16px; color: var(--muted);
+    max-width: 520px; margin: 0 auto 2rem;
+    line-height: 1.7; position: relative; z-index: 1;
+  }
+  .hero-stats {
+    display: flex; justify-content: center; gap: 3rem;
+    position: relative; z-index: 1;
+    margin-top: 3rem;
+    padding-top: 3rem;
+    border-top: 1px solid var(--card-border);
+  }
+  .hero-stat-num {
+    font-family: var(--font-display);
+    font-size: 42px; color: var(--green-accent);
+    line-height: 1;
+  }
+  .hero-stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* MAIN LAYOUT */
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 2rem 4rem;
+    position: relative; z-index: 1;
+  }
+
+  /* PAGES */
+  .page { display: none; animation: fadeIn 0.3s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  /* SECTION TITLES */
+  .section-heading {
+    font-family: var(--font-display);
+    font-size: 36px;
+    letter-spacing: 2px;
+    color: var(--white);
+    margin-bottom: 0.25rem;
+  }
+  .section-sub { font-size: 13px; color: var(--muted); margin-bottom: 2rem; }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 2rem;
+  }
+  .stat-tile {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    transition: border-color 0.2s;
+  }
+  .stat-tile:hover { border-color: rgba(78,203,85,0.3); }
+  .stat-tile-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .stat-tile-val { font-family: var(--font-display); font-size: 38px; color: var(--green-accent); line-height: 1; }
+  .stat-tile-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* CARDS */
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 1.75rem;
+    margin-bottom: 1.5rem;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: rgba(78,203,85,0.25); }
+  .card-title {
+    font-family: var(--font-display);
+    font-size: 22px; letter-spacing: 1px;
+    color: var(--white); margin-bottom: 1.25rem;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .card-title-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green-accent);
+    box-shadow: 0 0 8px var(--green-accent);
+  }
+
+  /* FORMS */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 8px; }
+  .form-group label {
+    font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    background: var(--input-bg);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    color: var(--white);
+    font-family: var(--font-body);
+    font-size: 14px;
+    padding: 11px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus { border-color: var(--green-accent); }
+  .form-group select option { background: #1a3a1d; color: var(--white); }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+
+  /* POSITION SELECTOR */
+  .pos-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .pos-chip {
+    padding: 10px 4px; text-align: center;
+    border-radius: 10px; font-size: 12px; font-weight: 500;
+    cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--input-bg);
+    color: var(--muted);
+    transition: all 0.15s;
+  }
+  .pos-chip:hover { border-color: rgba(78,203,85,0.4); color: var(--white); }
+  .pos-chip.active {
+    border-color: var(--green-accent);
+    background: rgba(78,203,85,0.12);
+    color: var(--green-accent);
+    box-shadow: 0 0 16px rgba(78,203,85,0.15);
+  }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 24px; border-radius: 10px;
+    font-family: var(--font-body); font-size: 14px; font-weight: 600;
+    cursor: pointer; border: none; transition: all 0.2s;
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--green-accent);
+    color: var(--green-dark);
+  }
+  .btn-primary:hover { background: var(--green-glow); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(78,203,85,0.3); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-ghost {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--muted);
+  }
+  .btn-ghost:hover { color: var(--white); border-color: rgba(255,255,255,0.2); }
+  .btn-danger {
+    background: rgba(220,50,50,0.15);
+    border: 1px solid rgba(220,50,50,0.3);
+    color: #f87171; font-size: 13px; padding: 6px 12px;
+  }
+  .btn-danger:hover { background: rgba(220,50,50,0.25); }
+
+  /* PLAYER LIST */
+  .player-list { display: flex; flex-direction: column; gap: 10px; }
+  .player-row {
+    display: flex; align-items: center; gap: 14px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
+    padding: 12px 16px;
+    transition: all 0.2s;
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn { from { opacity:0; transform:translateX(-12px); } to { opacity:1; transform:translateX(0); } }
+  .player-row:hover { border-color: rgba(78,203,85,0.2); background: rgba(78,203,85,0.04); }
+  .player-avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--green-mid), var(--green-bright));
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-size: 16px; color: var(--green-accent);
+    flex-shrink: 0;
+  }
+  .player-info { flex: 1; }
+  .player-name { font-size: 15px; font-weight: 500; color: var(--white); }
+  .player-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .pos-badge {
+    padding: 4px 10px; border-radius: 100px;
+    font-size: 11px; font-weight: 600;
+  }
+  .pos-GK { background: rgba(250,204,21,0.15); color: #fbbf24; border: 1px solid rgba(251,191,36,0.3); }
+  .pos-DEF { background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); }
+  .pos-MID { background: rgba(78,203,85,0.12); color: var(--green-accent); border: 1px solid rgba(78,203,85,0.25); }
+  .pos-ATT { background: rgba(251,146,60,0.12); color: #fb923c; border: 1px solid rgba(251,146,60,0.25); }
+  .pos-VLK { background: rgba(167,139,250,0.12); color: #a78bfa; border: 1px solid rgba(167,139,250,0.25); }
+
+  .empty-state {
+    text-align: center; padding: 3rem;
+    color: var(--muted); font-size: 14px;
+  }
+  .empty-icon { font-size: 48px; margin-bottom: 1rem; opacity: 0.4; }
+
+  /* AI OUTPUT */
+  .ai-box {
+    background: rgba(78,203,85,0.04);
+    border: 1px solid rgba(78,203,85,0.2);
+    border-radius: 14px;
+    padding: 1.5rem;
+    margin-top: 1.5rem;
+    white-space: pre-wrap;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--white);
+    display: none;
+    min-height: 100px;
+  }
+  .loading-dots {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--muted); font-size: 14px;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green-accent); animation: pulse 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse { 0%,80%,100%{opacity:0.15;transform:scale(0.8)} 40%{opacity:1;transform:scale(1)} }
+
+  /* FIELD */
+  .field-wrap {
+    background: #1a5e20;
+    border-radius: 16px;
+    padding: 2rem 2.5rem;
+    position: relative;
+    overflow: hidden;
+    border: 2px solid rgba(255,255,255,0.1);
+    min-height: 340px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .field-markings {
+    position: absolute; inset: 0; pointer-events: none;
+  }
+  .field-markings svg { width: 100%; height: 100%; }
+  .formation-wrapper { position: relative; z-index: 2; width: 100%; }
+  .f-rows { display: flex; flex-direction: column-reverse; align-items: center; gap: 16px; width: 100%; }
+  .f-row { display: flex; justify-content: center; gap: 20px; }
+  .f-player {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    cursor: default;
+  }
+  .f-dot {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: #f0f0f0; border: 2px solid white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 700; color: #1a3a1d;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    transition: transform 0.2s;
+  }
+  .f-dot:hover { transform: scale(1.15); }
+  .f-dot.gk { background: #fbbf24; color: #78350f; border-color: #f59e0b; }
+  .f-label { font-size: 10px; color: rgba(255,255,255,0.7); font-weight: 500; }
+
+  /* TRAINING CARDS GRID */
+  .training-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-bottom: 1.5rem; }
+  .exercise-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .exercise-card:hover {
+    border-color: rgba(78,203,85,0.35);
+    background: rgba(78,203,85,0.06);
+    transform: translateY(-2px);
+  }
+  .ex-icon { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; font-size: 20px; }
+  .ex-title { font-size: 15px; font-weight: 600; color: var(--white); margin-bottom: 5px; }
+  .ex-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .ex-meta { display: flex; gap: 8px; margin-top: 10px; }
+  .ex-tag { font-size: 11px; padding: 3px 8px; border-radius: 100px; background: rgba(255,255,255,0.06); color: var(--muted); }
+
+  /* SCHEDULE */
+  .schedule-block {
+    display: flex; gap: 1rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--card-border);
+  }
+  .schedule-block:last-child { border-bottom: none; }
+  .schedule-time {
+    min-width: 60px; font-family: var(--font-display);
+    font-size: 18px; color: var(--green-accent);
+  }
+  .schedule-content { flex: 1; }
+  .schedule-name { font-size: 14px; font-weight: 500; color: var(--white); }
+  .schedule-detail { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 640px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-grid-3 { grid-template-columns: 1fr 1fr; }
+    .stats-bar { grid-template-columns: 1fr 1fr; }
+    .hero h1 { font-size: 52px; }
+    .pos-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  /* DIVIDER */
+  .divider { height: 1px; background: var(--card-border); margin: 1.5rem 0; }
+
+  /* NOTIFICATION */
+  .toast {
+    position: fixed; bottom: 2rem; right: 2rem; z-index: 999;
+    background: var(--green-mid);
+    border: 1px solid var(--green-accent);
+    color: var(--green-accent);
+    padding: 12px 20px; border-radius: 10px;
+    font-size: 13px; font-weight: 500;
+    transform: translateY(100px); opacity: 0;
+    transition: all 0.3s; pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    <svg viewBox="0 0 32 32" fill="none">
+      <circle cx="16" cy="16" r="14" fill="rgba(78,203,85,0.1)" stroke="#4ecb55" stroke-width="1.5"/>
+      <path d="M16 7 L19.5 12.5 L26 12.5 L21 17 L23 23.5 L16 19.5 L9 23.5 L11 17 L6 12.5 L12.5 12.5 Z" fill="#4ecb55"/>
+    </svg>
+    FOOTBALLCOACH
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('team', this)">Team</button>
+    <button class="nav-tab" onclick="showPage('training', this)">Training</button>
+    <button class="nav-tab" onclick="showPage('schema', this)">Opstelling</button>
+    <button class="nav-tab" onclick="showPage('oefeningen', this)">Oefeningen</button>
+  </div>
+</nav>
+
+<div class="hero" id="hero-section">
+  <div class="hero-bg"></div>
+  <div class="field-pattern"></div>
+  <div class="hero-badge">
+    <span style="width:6px;height:6px;border-radius:50%;background:var(--green-accent);display:inline-block;box-shadow:0 0 6px var(--green-accent)"></span>
+    AI-aangedreven coaching
+  </div>
+  <h1>TRAIN <span>SLIMMER</span><br>WIN VAKER</h1>
+  <p>Voer je team in, stel posities in en ontvang gepersonaliseerde trainingsschema's gegenereerd door AI.</p>
+  <div class="hero-stats">
+    <div>
+      <div class="hero-stat-num" id="hs-players">0</div>
+      <div class="hero-stat-label">Spelers</div>
+    </div>
+    <div>
+      <div class="hero-stat-num" id="hs-sessions">0</div>
+      <div class="hero-stat-label">Trainingen gegenereerd</div>
+    </div>
+    <div>
+      <div class="hero-stat-num" id="hs-formation">—</div>
+      <div class="hero-stat-label">Formatie</div>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ===== TEAM PAGE ===== -->
+  <div class="page active" id="page-team">
+    <div class="section-heading">TEAM BEHEER</div>
+    <div class="section-sub">Voeg spelers toe met hun positie en niveau</div>
+
+    <div class="stats-bar">
+      <div class="stat-tile">
+        <div class="stat-tile-label">Totaal spelers</div>
+        <div class="stat-tile-val" id="stat-total">0</div>
+        <div class="stat-tile-sub">in het team</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-tile-label">Formatie</div>
+        <div class="stat-tile-val" id="stat-form" style="font-size:24px;margin-top:4px">—</div>
+        <div class="stat-tile-sub">berekend</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-tile-label">Gemiddeld niveau</div>
+        <div class="stat-tile-val" id="stat-level" style="font-size:20px;margin-top:4px">—</div>
+        <div class="stat-tile-sub">&nbsp;</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="card-title-dot"></div> Speler toevoegen</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Naam</label>
+          <input id="inp-name" type="text" placeholder="Voornaam achternaam" />
+        </div>
+        <div class="form-group">
+          <label>Leeftijd</label>
+          <input id="inp-age" type="number" placeholder="16" min="5" max="50" />
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:16px">
+        <label>Positie</label>
+        <div class="pos-grid" id="pos-select">
+          <div class="pos-chip" data-pos="Keeper" onclick="selectChip(this,'pos-select','selPos')">Keeper</div>
+          <div class="pos-chip" data-pos="Verdediger" onclick="selectChip(this,'pos-select','selPos')">Verdediger</div>
+          <div class="pos-chip" data-pos="Middenvelder" onclick="selectChip(this,'pos-select','selPos')">Middenvelder</div>
+          <div class="pos-chip" data-pos="Vleugelspeler" onclick="selectChip(this,'pos-select','selPos')">Vleugelspeler</div>
+          <div class="pos-chip" data-pos="Aanvaller" onclick="selectChip(this,'pos-select','selPos')">Aanvaller</div>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Niveau</label>
+          <select id="inp-level">
+            <option>Beginner</option>
+            <option selected>Gemiddeld</option>
+            <option>Gevorderd</option>
+            <option>Competitief</option>
+            <option>Professioneel</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Voet</label>
+          <select id="inp-foot">
+            <option>Rechts</option>
+            <option>Links</option>
+            <option>Tweebenig</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="addPlayer()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 3.5a.5.5 0 0 1 .5.5v3.5H12a.5.5 0 0 1 0 1H8.5V12a.5.5 0 0 1-1 0V8.5H4a.5.5 0 0 1 0-1h3.5V4a.5.5 0 0 1 .5-.5z"/></svg>
+        Speler toevoegen
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="card-title-dot"></div> Jouw team</div>
+      <div class="player-list" id="player-list">
+        <div class="empty-state">
+          <div class="empty-icon">⚽</div>
+          Nog geen spelers. Voeg hierboven je eerste speler toe!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TRAINING PAGE ===== -->
+  <div class="page" id="page-training">
+    <div class="section-heading">TRAININGSPLAN</div>
+    <div class="section-sub">Laat AI een gepersonaliseerd schema maken voor jouw team</div>
+
+    <div class="card">
+      <div class="card-title"><div class="card-title-dot"></div> Instellingen</div>
+      <div class="form-grid form-grid-3">
+        <div class="form-group">
+          <label>Duur (min)</label>
+          <input id="train-duur" type="number" value="90" min="30" max="180" />
+        </div>
+        <div class="form-group">
+          <label>Spelers aanwezig</label>
+          <input id="train-aantal" type="number" placeholder="11" min="1" max="40" />
+        </div>
+        <div class="form-group">
+          <label>Intensiteit</label>
+          <select id="train-int">
+            <option>Licht</option>
+            <option selected>Normaal</option>
+            <option>Zwaar</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:16px">
+        <label>Focus van de training</label>
+        <select id="train-focus">
+          <option>Algemeen</option>
+          <option>Aanvalsspel & Afwerking</option>
+          <option>Verdedigend spel & Organisatie</option>
+          <option>Passing & Positiespel</option>
+          <option>Conditie & Uithoudingsvermogen</option>
+          <option>Snelheid & Explosiviteit</option>
+          <option>Koppen & Luchtduels</option>
+          <option>Set-stukken (corner, vrije trap)</option>
+          <option>Keeper specifiek</option>
+          <option>Kleine partijvormen (rondo's)</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:20px">
+        <label>Extra context / opmerkingen</label>
+        <textarea id="train-opm" placeholder="bijv. volgende week belangrijke wedstrijd, 2 blessures, werken aan specifieke combinaties..."></textarea>
+      </div>
+      <button class="btn btn-primary" id="btn-train" onclick="generateTraining()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 2a.5.5 0 0 1 0 1H11v1.5a.5.5 0 0 1-1 0V3H8.5a.5.5 0 0 1 0-1H9.5zm-3 0a.5.5 0 0 1 0 1H5v1.5a.5.5 0 0 1-1 0V3H2.5a.5.5 0 0 1 0-1H4V.5a.5.5 0 0 1 1 0V2h1.5zM1 7.5A1.5 1.5 0 0 1 2.5 6h11A1.5 1.5 0 0 1 15 7.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 13.5v-6z"/></svg>
+        Trainingsplan genereren
+      </button>
+    </div>
+
+    <div class="ai-box" id="train-output"></div>
+  </div>
+
+  <!-- ===== OPSTELLING PAGE ===== -->
+  <div class="page" id="page-schema">
+    <div class="section-heading">OPSTELLING</div>
+    <div class="section-sub">Visualiseer je formatie op het veld</div>
+
+    <div class="card">
+      <div class="card-title"><div class="card-title-dot"></div> Formatie kiezen</div>
+      <div class="form-group" style="margin-bottom:1.5rem">
+        <label>Systeem</label>
+        <select id="form-sel" onchange="updateField()">
+          <option>4-3-3</option>
+          <option>4-4-2</option>
+          <option>3-5-2</option>
+          <option>4-2-3-1</option>
+          <option>5-3-2</option>
+          <option>4-1-4-1</option>
+          <option>3-4-3</option>
+        </select>
+      </div>
+      <div class="field-wrap">
+        <div class="field-markings">
+          <svg viewBox="0 0 600 340" preserveAspectRatio="none">
+            <rect width="600" height="340" fill="none"/>
+            <rect x="30" y="20" width="540" height="300" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+            <line x1="300" y1="20" x2="300" y2="320" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+            <circle cx="300" cy="170" r="50" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+            <circle cx="300" cy="170" r="4" fill="rgba(255,255,255,0.3)"/>
+            <rect x="30" y="110" width="90" height="120" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+            <rect x="480" y="110" width="90" height="120" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+            <rect x="30" y="140" width="40" height="60" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+            <rect x="530" y="140" width="40" height="60" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+            <circle cx="120" cy="170" r="30" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="4 4"/>
+            <circle cx="480" cy="170" r="30" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="4 4"/>
+          </svg>
+        </div>
+        <div class="formation-wrapper">
+          <div class="f-rows" id="field-rows"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="card-title-dot"></div> Positie-oefeningen</div>
+      <div class="form-group" style="margin-bottom:16px">
+        <label>Genereer oefeningen voor positie</label>
+        <div class="pos-grid" id="pos-train-sel">
+          <div class="pos-chip" data-pos="Keeper" onclick="selectChip(this,'pos-train-sel','selPosTrain')">Keeper</div>
+          <div class="pos-chip" data-pos="Verdediger" onclick="selectChip(this,'pos-train-sel','selPosTrain')">Verdediger</div>
+          <div class="pos-chip" data-pos="Middenvelder" onclick="selectChip(this,'pos-train-sel','selPosTrain')">Middenvelder</div>
+          <div class="pos-chip" data-pos="Vleugelspeler" onclick="selectChip(this,'pos-train-sel','selPosTrain')">Vleugelspeler</div>
+          <div class="pos-chip" data-pos="Aanvaller" onclick="selectChip(this,'pos-train-sel','selPosTrain')">Aanvaller</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="btn-pos" onclick="generatePosOef()">Oefeningen genereren</button>
+      <div class="ai-box" id="pos-output"></div>
+    </div>
+  </div>
+
+  <!-- ===== OEFENINGEN PAGE ===== -->
+  <div class="page" id="page-oefeningen">
+    <div class="section-heading">OEFENINGEN</div>
+    <div class="section-sub">Kies een categorie en genereer specifieke drills</div>
+
+    <div class="training-grid">
+      <div class="exercise-card" onclick="quickGen('Warming-up oefeningen met bal voor voetbal')">
+        <div class="ex-icon" style="background:rgba(251,146,60,0.12)">🔥</div>
+        <div class="ex-title">Warming-up</div>
+        <div class="ex-desc">Activatie, mobiliteit en balgevoel om de spelers klaar te stomen.</div>
+        <div class="ex-meta"><span class="ex-tag">10–15 min</span><span class="ex-tag">Groep</span></div>
+      </div>
+      <div class="exercise-card" onclick="quickGen('Rondo passing oefeningen voetbal verschillende varianten')">
+        <div class="ex-icon" style="background:rgba(78,203,85,0.12)">⚽</div>
+        <div class="ex-title">Rondo's & Passing</div>
+        <div class="ex-desc">Kort passeren, bewegen en ruimte creëren in kleine groepjes.</div>
+        <div class="ex-meta"><span class="ex-tag">15–25 min</span><span class="ex-tag">4–12 spelers</span></div>
+      </div>
+      <div class="exercise-card" onclick="quickGen('Afwerken op doel voetbal oefeningen drills')">
+        <div class="ex-icon" style="background:rgba(56,189,248,0.12)">🥅</div>
+        <div class="ex-title">Afwerken op doel</div>
+        <div class="ex-desc">Schiettechniek, afwerken na combinatie en 1v1 met de keeper.</div>
+        <div class="ex-meta"><span class="ex-tag">20 min</span><span class="ex-tag">Aanvallers</span></div>
+      </div>
+      <div class="exercise-card" onclick="quickGen('Verdedigende oefeningen 1v1 2v2 ruimte dekken voetbal')">
+        <div class="ex-icon" style="background:rgba(167,139,250,0.12)">🛡️</div>
+        <div class="ex-title">Verdedigen</div>
+        <div class="ex-desc">Individueel dekken, pressing en verdedigende organisatie.</div>
+        <div class="ex-meta"><span class="ex-tag">20 min</span><span class="ex-tag">Verdedigers</span></div>
+      </div>
+      <div class="exercise-card" onclick="quickGen('Conditie en snelheid oefeningen voor voetballers interval sprint')">
+        <div class="ex-icon" style="background:rgba(250,204,21,0.12)">⚡</div>
+        <div class="ex-title">Conditie & Snelheid</div>
+        <div class="ex-desc">Interval sprints, shuttle-runs en uithoudingsvermogen drills.</div>
+        <div class="ex-meta"><span class="ex-tag">15–30 min</span><span class="ex-tag">Gehele team</span></div>
+      </div>
+      <div class="exercise-card" onclick="quickGen('Keeper training oefeningen reflexen positiespel voetbal')">
+        <div class="ex-icon" style="background:rgba(251,146,60,0.12)">🧤</div>
+        <div class="ex-title">Keeper training</div>
+        <div class="ex-desc">Reflexen, duiken, positiespel en meevoetballen als keeper.</div>
+        <div class="ex-meta"><span class="ex-tag">30 min</span><span class="ex-tag">Keeper</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="card-title-dot"></div> Eigen oefening genereren</div>
+      <div class="form-group" style="margin-bottom:16px">
+        <label>Omschrijf wat je wilt oefenen</label>
+        <textarea id="custom-oef" placeholder="bijv. 3v2 naar doel met druk vanuit de tegenpartij, keeper doet mee..."></textarea>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Aantal spelers beschikbaar</label>
+          <input id="oef-spelers" type="number" placeholder="12" min="2" max="40" />
+        </div>
+        <div class="form-group">
+          <label>Niveau</label>
+          <select id="oef-niveau">
+            <option>Beginner</option>
+            <option selected>Gemiddeld</option>
+            <option>Gevorderd</option>
+            <option>Competitief</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="btn-custom-oef" onclick="generateCustomOef()" style="margin-top:8px">Oefening genereren</button>
+      <div class="ai-box" id="custom-oef-output"></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let players = [];
+let selPos = '';
+let selPosTrain = '';
+let sessionCount = 0;
+
+const formations = {
+  '4-3-3': [[1,'gk'], [4,''], [3,''], [3,'']],
+  '4-4-2': [[1,'gk'], [4,''], [4,''], [2,'']],
+  '3-5-2': [[1,'gk'], [3,''], [5,''], [2,'']],
+  '4-2-3-1': [[1,'gk'], [4,''], [2,''], [3,''], [1,'']],
+  '5-3-2': [[1,'gk'], [5,''], [3,''], [2,'']],
+  '4-1-4-1': [[1,'gk'], [4,''], [1,''], [4,''], [1,'']],
+  '3-4-3': [[1,'gk'], [3,''], [4,''], [3,'']],
+};
+
+const rowLabels = {
+  '4-3-3': ['GK','VER','MID','AAN'],
+  '4-4-2': ['GK','VER','MID','AAN'],
+  '3-5-2': ['GK','VER','MID','AAN'],
+  '4-2-3-1': ['GK','VER','DEF MID','MID','AAN'],
+  '5-3-2': ['GK','VER','MID','AAN'],
+  '4-1-4-1': ['GK','VER','DEF MID','MID','AAN'],
+  '3-4-3': ['GK','VER','MID','AAN'],
+};
+
+function showPage(p, btn) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-' + p).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (p === 'schema') updateField();
+  window.scrollTo({ top: document.querySelector('nav').offsetTop, behavior: 'smooth' });
+}
+
+function selectChip(el, groupId, varName) {
+  document.querySelectorAll('#' + groupId + ' .pos-chip').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  window[varName] = el.dataset.pos;
+}
+
+function posClass(pos) {
+  const map = { 'Keeper':'GK','Verdediger':'DEF','Middenvelder':'MID','Vleugelspeler':'VLK','Aanvaller':'ATT' };
+  return 'pos-' + (map[pos] || 'MID');
+}
+
+function addPlayer() {
+  const name = document.getElementById('inp-name').value.trim();
+  const age = document.getElementById('inp-age').value;
+  const level = document.getElementById('inp-level').value;
+  const foot = document.getElementById('inp-foot').value;
+  if (!name) { showToast('Voer een naam in'); return; }
+  if (!selPos) { showToast('Selecteer een positie'); return; }
+  players.push({ name, age: age||'', pos: selPos, level, foot, id: Date.now() });
+  document.getElementById('inp-name').value = '';
+  document.getElementById('inp-age').value = '';
+  document.querySelectorAll('#pos-select .pos-chip').forEach(b => b.classList.remove('active'));
+  selPos = '';
+  renderTeam();
+  showToast(name + ' toegevoegd!');
+}
+
+function removePlayer(id) {
+  players = players.filter(p => p.id !== id);
+  renderTeam();
+}
+
+function renderTeam() {
+  const list = document.getElementById('player-list');
+  if (!players.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">⚽</div>Nog geen spelers. Voeg hierboven je eerste speler toe!</div>';
+  } else {
+    list.innerHTML = players.map((p, i) => `
+      <div class="player-row">
+        <div class="player-avatar">${i+1}</div>
+        <div class="player-info">
+          <div class="player-name">${p.name}</div>
+          <div class="player-meta">${p.age ? p.age + ' jaar · ' : ''}${p.level} · ${p.foot}</div>
+        </div>
+        <span class="pos-badge ${posClass(p.pos)}">${p.pos}</span>
+        <button class="btn btn-danger" onclick="removePlayer(${p.id})">×</button>
+      </div>
+    `).join('');
+  }
+  updateStats();
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent = players.length;
+  document.getElementById('hs-players').textContent = players.length;
+  const counts = {};
+  players.forEach(p => { counts[p.pos] = (counts[p.pos]||0)+1; });
+  const d = counts['Verdediger']||0, m = (counts['Middenvelder']||0)+(counts['Vleugelspeler']||0), a = counts['Aanvaller']||0;
+  const form = (d||m||a) ? d+'-'+m+'-'+a : '—';
+  document.getElementById('stat-form').textContent = form;
+  document.getElementById('hs-formation').textContent = form;
+  const levels = players.map(p=>p.level);
+  const levelVal = { 'Beginner':1,'Gemiddeld':2,'Gevorderd':3,'Competitief':4,'Professioneel':5 };
+  if (levels.length) {
+    const avg = levels.reduce((s,l)=>s+(levelVal[l]||2),0)/levels.length;
+    const lNames = ['','Beginner','Gemiddeld','Gevorderd','Competitief','Prof.'];
+    document.getElementById('stat-level').textContent = lNames[Math.round(avg)]||'—';
+  } else {
+    document.getElementById('stat-level').textContent = '—';
+  }
+}
+
+function updateField() {
+  const f = document.getElementById('form-sel').value;
+  const rows = formations[f] || formations['4-3-3'];
+  const labels = rowLabels[f] || [];
+  const container = document.getElementById('field-rows');
+  container.innerHTML = [...rows].reverse().map(([n, cls], ri) => {
+    const label = labels[rows.length - 1 - ri] || '';
+    const dots = Array(n).fill(0).map(() =>
+      `<div class="f-player"><div class="f-dot ${cls}">${cls==='gk'?'GK':''}</div><div class="f-label">${cls==='gk'?'Keeper':label}</div></div>`
+    ).join('');
+    return `<div class="f-row">${dots}</div>`;
+  }).join('');
+}
+
+async function callAI(prompt, outputId, btnId) {
+  const out = document.getElementById(outputId);
+  const btn = document.getElementById(btnId);
+  out.style.display = 'block';
+  out.innerHTML = '<div class="loading-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div>&nbsp; AI is aan het denken...</div>';
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.map(b=>b.text||'').join('') || 'Geen resultaat.';
+    out.textContent = text;
+    sessionCount++;
+    document.getElementById('hs-sessions').textContent = sessionCount;
+  } catch(e) {
+    out.textContent = 'Er ging iets mis bij het verbinden met de AI. Probeer opnieuw.';
+  }
+  if (btn) btn.disabled = false;
+}
+
+function generateTraining() {
+  const duur = document.getElementById('train-duur').value;
+  const focus = document.getElementById('train-focus').value;
+  const opm = document.getElementById('train-opm').value;
+  const int_ = document.getElementById('train-int').value;
+  const aantal = document.getElementById('train-aantal').value;
+  const teamInfo = players.length
+    ? `Team van ${players.length} spelers: ${players.map(p=>p.pos+' ('+p.level+')').join(', ')}.`
+    : aantal ? `Groep van ongeveer ${aantal} spelers.` : '';
+  const prompt = `Je bent een professionele voetbaltrainer (UEFA A-licentie). Maak een gestructureerd trainingsplan.
+
+Duur: ${duur} minuten
+Focus: ${focus}
+Intensiteit: ${int_}
+${teamInfo}
+${opm ? 'Extra info: '+opm : ''}
+
+Geef het plan in duidelijke blokken:
+1. WARMING-UP (naam, duur, beschrijving, doel)
+2. TECHNISCH BLOK (2 oefeningen met uitleg)
+3. TACTISCH / PARTIJVORM (naam, duur, beschrijving, coachingspunten)
+4. COOLING-DOWN (naam, duur, beschrijving)
+
+Schrijf in het Nederlands. Wees specifiek en praktisch. Geef per oefening materialen die nodig zijn.`;
+  callAI(prompt, 'train-output', 'btn-train');
+}
+
+function generatePosOef() {
+  if (!selPosTrain) { showToast('Selecteer eerst een positie'); return; }
+  const prompt = `Je bent een UEFA-gecertificeerde voetbaltrainer. Geef 5 specifieke trainingsoefeningen voor de positie: ${selPosTrain}.
+
+Per oefening geef je:
+• Naam van de oefening
+• Duur: X minuten
+• Materialen nodig
+• Uitvoering (stap voor stap, max 4 stappen)
+• Coachingspunt / doel
+
+Schrijf in het Nederlands, bondig en direct inzetbaar op training.`;
+  callAI(prompt, 'pos-output', 'btn-pos');
+}
+
+function generateCustomOef() {
+  const oef = document.getElementById('custom-oef').value.trim();
+  if (!oef) { showToast('Beschrijf eerst wat je wil oefenen'); return; }
+  const spelers = document.getElementById('oef-spelers').value;
+  const niveau = document.getElementById('oef-niveau').value;
+  const prompt = `Je bent een ervaren voetbaltrainer. Ontwerp een concrete trainingsoefening op basis van:
+
+Verzoek: ${oef}
+${spelers ? 'Aantal spelers: '+spelers : ''}
+Niveau: ${niveau}
+
+Geef:
+• Naam van de oefening
+• Opstelling / organisatie
+• Uitvoering (stap voor stap)
+• Variaties (makkelijker & moeilijker)
+• Coachingspunten
+• Benodigde materialen
+
+Schrijf in het Nederlands, zo praktisch mogelijk.`;
+  callAI(prompt, 'custom-oef-output', 'btn-custom-oef');
+}
+
+function quickGen(topic) {
+  const prompt = `Je bent een voetbaltrainer. Geef 4 concrete oefeningen voor: ${topic}
+
+Per oefening:
+• Naam
+• Duur
+• Beschrijving (2-3 zinnen)
+• Coachingspunt
+
+Schrijf in het Nederlands, direct inzetbaar.`;
+  const outputEl = document.getElementById('custom-oef-output');
+  document.getElementById('page-oefeningen').querySelector('.card').scrollIntoView({ behavior: 'smooth' });
+  callAI(prompt, 'custom-oef-output', 'btn-custom-oef');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Init
+updateField();
+updateStats();
+</script>
+</body>
+</html>
